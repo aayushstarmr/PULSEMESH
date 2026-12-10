@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseMesh — Real-Time Cloud WebSocket Mesh Console</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="pulse-dot"></div>
+      <div>
+        <h1>PulseMesh</h1>
+        <span class="subtitle">Distributed WebSocket Gateway &amp; Pub/Sub Mesh</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div id="telemetryStatus" class="pill pill-warn">Connecting Telemetry...</div>
+      <button id="burstBtn" class="btn btn-primary">Send 50-Msg Burst</button>
+      <button id="issueTokenBtn" class="btn btn-secondary">Issue JWT Token</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Row -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Active WS Connections</div>
+        <div id="kpiConns" class="kpi-value">0</div>
+        <div class="kpi-sub">Across healthy edge nodes</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Live Throughput</div>
+        <div id="kpiThroughput" class="kpi-value">0.0 <span class="unit">msg/s</span></div>
+        <div class="kpi-sub">Real-time Pub/Sub fan-out</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">P95 Mesh Latency</div>
+        <div id="kpiP95" class="kpi-value">0.0 <span class="unit">ms</span></div>
+        <div id="kpiP50P99" class="kpi-sub">P50: 0ms · P99: 0ms</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Broker Routed Frames</div>
+        <div id="kpiRouted" class="kpi-value">0</div>
+        <div id="kpiDropped" class="kpi-sub">Backpressure dropped: 0</div>
+      </div>
+    </section>
+
+    <!-- Cluster Topology & Chaos Engineering -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Edge Cluster Topology &amp; Chaos Engineering</h2>
+        <span class="badge-info" id="lbInfo">L7 Load Balancer: least_connections</span>
+      </div>
+      <div id="nodesGrid" class="nodes-grid"></div>
+    </section>
+
+    <!-- Live Charts + Frame Inspector -->
+    <section class="split-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Live Throughput &amp; Latency (60s)</h2>
+          <div class="legend">
+            <span class="leg-item"><i class="dot dot-cyan"></i>msg/s</span>
+            <span class="leg-item"><i class="dot dot-amber"></i>P95 ms</span>
+          </div>
+        </div>
+        <canvas id="metricsChart" width="600" height="220"></canvas>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Live WebSocket Frame Inspector</h2>
+          <button id="clearFramesBtn" class="btn btn-ghost">Clear</button>
+        </div>
+        <div class="table-wrap">
+          <table class="frame-table">
+            <thead>
+              <tr>
+                <th>Channel</th>
+                <th>Origin Node</th>
+                <th>User</th>
+                <th>Size</th>
+                <th>Preview</th>
+              </tr>
+            </thead>
+            <tbody id="frameBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Cross-Node Real-Time Playground -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Cross-Region Real-Time Playground</h2>
+          <p class="muted">Client A and Client B connect to different edge nodes through the L7 Load Balancer and communicate via the Mesh Broker.</p>
+        </div>
+        <div class="presence-bar">
+          <span class="muted">Online in <code>room:demo</code>:</span>
+          <div id="presenceList" class="presence-chips"></div>
+        </div>
+      </div>
+
+      <div class="playground-grid">
+        <!-- Client A -->
+        <div class="client-box">
+          <div class="client-head">
+            <div>
+              <strong>Client A (Alice)</strong>
+              <span id="clientANode" class="node-tag">connecting...</span>
+            </div>
+            <button id="reconnectABtn" class="btn btn-ghost">Reconnect</button>
+          </div>
+          <div id="clientALog" class="chat-log"></div>
+          <form id="clientAForm" class="chat-form">
+            <input id="clientAInput" type="text" placeholder="Send from Client A (routes via edge node)..." />
+            <button type="submit" class="btn btn-primary">Send</button>
+          </form>
+        </div>
+
+        <!-- Shared Collaborative Canvas -->
+        <div class="canvas-box">
+          <div class="client-head">
+            <strong>Shared Collaborative Whiteboard</strong>
+            <button id="clearCanvasBtn" class="btn btn-ghost">Clear Canvas</button>
+          </div>
+          <p class="muted small">Draw here as Alice &rarr; strokes stream over WebSocket to Bob's edge node.</p>
+          <canvas id="collabCanvas" width="360" height="220"></canvas>
+        </div>
+
+        <!-- Client B -->
+        <div class="client-box">
+          <div class="client-head">
+            <div>
+              <strong>Client B (Bob)</strong>
+              <span id="clientBNode" class="node-tag">connecting...</span>
+            </div>
+            <button id="reconnectBBtn" class="btn btn-ghost">Reconnect</button>
+          </div>
+          <div id="clientBLog" class="chat-log"></div>
+          <form id="clientBForm" class="chat-form">
+            <input id="clientBInput" type="text" placeholder="Send from Client B (routes via edge node)..." />
+            <button type="submit" class="btn btn-primary">Send</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- JWT Token Modal / Drawer -->
+    <section id="tokenPanel" class="panel hidden">
+      <div class="panel-header">
+        <h2>Signed HS256 JWT Token (For Authenticated WS Clients)</h2>
+        <button id="closeTokenBtn" class="btn btn-ghost">Close</button>
+      </div>
+      <pre id="tokenOutput" class="code-box"></pre>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
